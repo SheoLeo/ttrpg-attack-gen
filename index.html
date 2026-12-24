@@ -1,0 +1,964 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Генератор описаний атак — НРИ</title>
+  <style>
+    :root {
+      --bg: #0f1115;
+      --surface: #171a21;
+      --surface-hover: #202530;
+      --border: #2b3240;
+      --text: #e6e9ef;
+      --muted: #9aa3b2;
+      --accent: #7c9cff;
+      --accent-soft: rgba(124, 156, 255, 0.14);
+      --badge-weapon: #2b3447;
+      --badge-magic: #3b2a4a;
+      --radius: 12px;
+      --font-main: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      --font-display: Georgia, "Times New Roman", serif;
+    }
+
+    body[data-setting="fantasy"] {
+      --bg: #120f0d;
+      --surface: #1c1714;
+      --surface-hover: #28201b;
+      --border: #3d3026;
+      --text: #f2e8dc;
+      --muted: #b5a392;
+      --accent: #e0a458;
+      --accent-soft: rgba(224, 164, 88, 0.14);
+      --badge-weapon: #382a20;
+      --badge-magic: #422238;
+      --font-display: Georgia, "Palatino Linotype", serif;
+    }
+
+    body[data-setting="scifi"] {
+      --bg: #080d14;
+      --surface: #0f1724;
+      --surface-hover: #162235;
+      --border: #1e334d;
+      --text: #e2f1ff;
+      --muted: #7f9bb8;
+      --accent: #22d3ee;
+      --accent-soft: rgba(34, 211, 238, 0.14);
+      --badge-weapon: #162d42;
+      --badge-magic: #291f47;
+      --font-display: "Courier New", Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-main);
+      min-height: 100vh;
+      line-height: 1.5;
+      transition: background 0.25s ease, color 0.25s ease;
+    }
+
+    /* Экран выбора сеттинга */
+    .landing {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      text-align: center;
+    }
+
+    .landing h1 {
+      font-size: clamp(1.7rem, 4vw, 2.6rem);
+      margin-bottom: 10px;
+      letter-spacing: 0.02em;
+    }
+
+    .landing p {
+      color: var(--muted);
+      max-width: 540px;
+      margin-bottom: 36px;
+    }
+
+    .setting-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 20px;
+      width: 100%;
+      max-width: 720px;
+    }
+
+    .setting-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 28px 24px;
+      cursor: pointer;
+      text-align: left;
+      color: inherit;
+      transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .setting-card.fantasy:hover {
+      border-color: #e0a458;
+      box-shadow: 0 10px 30px rgba(224, 164, 88, 0.16);
+      transform: translateY(-4px);
+    }
+
+    .setting-card.scifi:hover {
+      border-color: #22d3ee;
+      box-shadow: 0 10px 30px rgba(34, 211, 238, 0.16);
+      transform: translateY(-4px);
+    }
+
+    .setting-tag {
+      display: inline-block;
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      padding: 4px 10px;
+      border-radius: 999px;
+      margin-bottom: 14px;
+      font-weight: 700;
+    }
+
+    .setting-card.fantasy .setting-tag { background: rgba(224, 164, 88, 0.18); color: #e0a458; }
+    .setting-card.scifi .setting-tag { background: rgba(34, 211, 238, 0.18); color: #22d3ee; }
+
+    .setting-card h2 { font-size: 1.45rem; margin-bottom: 8px; }
+    .setting-card p { font-size: 0.92rem; margin: 0; color: var(--muted); }
+
+    /* Основной интерфейс */
+    .app {
+      display: none;
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 24px 18px 60px;
+    }
+
+    .app.active { display: block; }
+    .landing.hidden { display: none; }
+
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      margin-bottom: 22px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .title-group h1 {
+      font-family: var(--font-display);
+      font-size: 1.55rem;
+      color: var(--accent);
+    }
+
+    .title-group span {
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    input[type="text"] {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 9px 12px;
+      border-radius: 8px;
+      font-size: 0.92rem;
+      min-width: 210px;
+      outline: none;
+    }
+
+    input[type="text"]:focus { border-color: var(--accent); }
+
+    button {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 9px 14px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 0.88rem;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+
+    button:hover {
+      background: var(--surface-hover);
+      border-color: var(--accent);
+    }
+
+    button.primary {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    /* Блок сгенерированного описания */
+    .output-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--accent);
+      border-radius: var(--radius);
+      padding: 22px;
+      margin-bottom: 24px;
+    }
+
+    .output-meta {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.82rem;
+      color: var(--muted);
+      margin-bottom: 12px;
+    }
+
+    .output-weapon {
+      color: var(--accent);
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .output-text {
+      font-size: clamp(1.05rem, 2.2vw, 1.28rem);
+      line-height: 1.6;
+      min-height: 58px;
+    }
+
+    .output-text .actor {
+      color: var(--accent);
+      font-weight: 700;
+    }
+
+    .output-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      margin-top: 16px;
+    }
+
+    .notice {
+      font-size: 0.82rem;
+      color: var(--muted);
+      margin-left: auto;
+    }
+
+    /* Фильтры и таблица */
+    .filter-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .filter-tabs { display: flex; gap: 8px; }
+    .filter-tabs button.active {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: left;
+    }
+
+    th, td {
+      padding: 13px 16px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    th {
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      background: rgba(255, 255, 255, 0.02);
+    }
+
+    tbody tr {
+      cursor: pointer;
+      transition: background 0.15s ease;
+    }
+
+    tbody tr:last-child td { border-bottom: none; }
+    tbody tr:hover { background: var(--surface-hover); }
+    tbody tr.selected { background: var(--accent-soft); }
+
+    .item-name { font-weight: 700; white-space: nowrap; }
+
+    .badge {
+      display: inline-block;
+      font-size: 0.76rem;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .badge.weapon { background: var(--badge-weapon); }
+    .badge.magic { background: var(--badge-magic); }
+
+    .counter {
+      font-variant-numeric: tabular-nums;
+      color: var(--muted);
+      font-size: 0.85rem;
+      white-space: nowrap;
+      text-align: right;
+    }
+
+    /* История */
+    .history {
+      margin-top: 26px;
+    }
+
+    .history h3 {
+      font-size: 0.9rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      margin-bottom: 10px;
+    }
+
+    .history-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .history-list li {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 14px;
+      font-size: 0.9rem;
+      color: var(--muted);
+    }
+
+    .history-list li strong { color: var(--text); }
+  </style>
+</head>
+<body>
+
+  <!-- Экран 1: Выбор сеттинга -->
+  <section id="landing" class="landing">
+    <h1>Генератор описаний атак для НРИ</h1>
+    <p>Выберите сеттинг кампании. Арсенал, магия и пул описаний строго изолированы друг от друга и не повторяются до исчерпания колоды.</p>
+
+    <div class="setting-grid">
+      <button class="setting-card fantasy" onclick="selectSetting('fantasy')">
+        <span class="setting-tag">D&D 5e / Классика</span>
+        <h2>Фэнтези</h2>
+        <p>Мечи, секиры, луки, алебарды, стихийная магия и некромантия для подземелий и трактирных драк.</p>
+      </button>
+
+      <button class="setting-card scifi" onclick="selectSetting('scifi')">
+        <span class="setting-tag">Starfinder 2e</span>
+        <h2>Сай-фай</h2>
+        <p>Лазерные и кинетические винтовки, плазма, дошико, техномагия, псионика и сила солариана.</p>
+      </button>
+    </div>
+  </section>
+
+  <!-- Экран 2: Рабочая зона -->
+  <main id="app" class="app">
+    <header>
+      <div class="title-group">
+        <h1 id="settingTitle">Сеттинг</h1>
+        <span id="settingSubtitle">Нажмите на любую строку таблицы, чтобы сгенерировать атаку</span>
+      </div>
+
+      <div class="controls">
+        <input id="attackerInput" type="text" placeholder="Имя атакующего (необязательно)" />
+        <button onclick="resetDecksForSetting()" title="Обновить счётчик уникальных описаний">Сбросить колоды</button>
+        <button onclick="backToLanding()">Сменить сеттинг</button>
+      </div>
+    </header>
+
+    <section class="output-card" aria-live="polite">
+      <div class="output-meta">
+        <span id="outputWeapon" class="output-weapon">Ожидание выбора</span>
+        <span id="outputProgress">—</span>
+      </div>
+      <div id="outputText" class="output-text">
+        Кликните по любому оружию или школе магии в таблице ниже, чтобы получить уникальное описание атаки.
+      </div>
+      <div class="output-actions">
+        <button id="rerollBtn" class="primary" onclick="rerollCurrent()" disabled>Ещё вариант</button>
+        <button id="copyBtn" onclick="copyCurrent()" disabled>Скопировать</button>
+        <span id="statusNotice" class="notice"></span>
+      </div>
+    </section>
+
+    <div class="filter-bar">
+      <div class="filter-tabs">
+        <button class="active" data-filter="all" onclick="setFilter('all', this)">Всё</button>
+        <button data-filter="weapon" onclick="setFilter('weapon', this)">Оружие</button>
+        <button data-filter="magic" onclick="setFilter('magic', this)">Магия и способности</button>
+      </div>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Оружие / Магия</th>
+            <th>Тип</th>
+            <th>Краткое описание</th>
+            <th style="text-align:right">Осталось новых</th>
+          </tr>
+        </thead>
+        <tbody id="weaponsTableBody"></tbody>
+      </table>
+    </div>
+
+    <section class="history">
+      <h3>Недавние атаки в этом сеттинге</h3>
+      <ul id="historyList" class="history-list">
+        <li>Пока ничего не сгенерировано.</li>
+      </ul>
+    </section>
+  </main>
+
+  <script>
+    // Жёстко изолированные базы данных для каждого сеттинга
+    const DATA = {
+      fantasy: {
+        title: "Фэнтези (D&D)",
+        subtitle: "Классический арсенал и заклинания. Кликните по строке для генерации атаки.",
+        defaultActor: "[Имя моба/босса]",
+        items: [
+          {
+            id: "longsword",
+            name: "Длинный меч",
+            type: "weapon",
+            desc: "Универсальный рыцарский клинок (1d8/1d10 рубящий), удобный для выпадов и рубящих дуг.",
+            attacks: [
+              "Взмахнув мечом, {actor} еле задевает тебя, рассекая только лишь бровь — тёплая кровь тут же заливает глаз.",
+              "{actor} делает обманный шаг влево, уводит твой блок в сторону и прочерчивает клинком глубокую полосу по плечу.",
+              "С металлическим скрежетом {actor} давит на твою защиту, а затем резко срывается в диагональный рубящий удар по груди.",
+              "Развернувшись с полуоборота, {actor} обрушивает меч сверху вниз, высекая сноп искр о доспех и заставляя отшатнуться.",
+              "{actor} перехватывает рукоять двумя руками и наносит молниеносный колющий выпад, целясь точно в сочленение брони.",
+              "С коротким рыком {actor} бьёт гардой вскользь и мгновенно докручивает лезвие по дуге, полосуя бок."
+            ]
+          },
+          {
+            id: "greataxe",
+            name: "Секира (Двуручный топор)",
+            type: "weapon",
+            desc: "Тяжёлое двуручное оружие (1d12 рубящий), созданное проламывать щиты и кости.",
+            attacks: [
+              "{actor} широко замахивается секирой над головой и обрушивает её вниз с такой силой, что воздух свистит, а земля дрожит под ногами.",
+              "Вкладывая в движение весь вес тела, {actor} ведёт тяжёлое лезвие по нижней дуге, пытаясь буквально снести тебя с ног.",
+              "{actor} ловит инерцию предыдущего замаха, прокручивается вокруг своей оси и впечатывает обух и край лезвия тебе в корпус.",
+              "С глухим хрустом {actor} рубит наотмашь — удар проминает снаряжение и выбивает дух из лёгких.",
+              "{actor} срывается с места в яростном рывке, держа секиру наперевес, и врубается в твою стойку, кроша камни рядом.",
+              "Отступив на полшага для разгона, {actor} перехватывает древко ближе к краю и наносит сокрушительный горизонтальный удар по рёбрам."
+            ]
+          },
+          {
+            id: "dagger",
+            name: "Кинжал",
+            type: "weapon",
+            desc: "Лёгкий и быстрый клинок (1d4 колющий) для подлых выпадов, финтов и метания.",
+            attacks: [
+              "{actor} ныряет под твою руку и в одно мгновение оставляет тонкий, жгучий порез на предплечье.",
+              "Перекинув кинжал обратным хватом, {actor} бросается вплотную и бьёт коротким тычком точно под край брони.",
+              "{actor} швыряет в лицо горсть пыли с пола, а секундой позже клинок уже чиркает по твоей щеке, едва не задев шею.",
+              "С кошачьей ловкостью {actor} обходит с фланга и наносит серию из двух быстрых уколов, один из которых находит брешь.",
+              "Не сближаясь, {actor} резким движением кисти отправляет кинжал в полёт — лезвие со свистом впивается в плечо.",
+              "{actor} прижимается вплотную, блокируя твой замах локтем, и полосует коротким клинком по рёбрам."
+            ]
+          },
+          {
+            id: "warhammer",
+            name: "Боевой молот",
+            type: "weapon",
+            desc: "Дробящее оружие (1d8/1d10), не знающее преград в виде кольчуг и лат.",
+            attacks: [
+              "{actor} с размаху впечатывает боёк молота тебе в плечо — в ушах звенит, а рука на мгновение немеет от отдачи.",
+              "Перехватив рукоять поудобнее, {actor} бьёт снизу вверх, целясь в челюсть и заставляя попятиться назад.",
+              "С тяжёлым гулом {actor} обрушивает молот на твой щит — удар пробивает защиту и болезненно отдаётся по всему телу.",
+              "{actor} делает короткий шаг вперёд и тычком навершия сбивает дыхание, тут же добавляя тяжёлый боковой удар в бедро.",
+              "Развернув плечи, {actor} посылает стальную голову молота по широкой дуге, буквально сбивая с тебя равновесие.",
+              "{actor} вбивает удар сверху, словно кузнец по наковальне — доспех скрипит, едва выдерживая чудовищный напор."
+            ]
+          },
+          {
+            id: "longbow",
+            name: "Длинный лук",
+            type: "weapon",
+            desc: "Классическое дальнобойное оружие (1d8 колющий) для прицельной стрельбы на дистанции.",
+            attacks: [
+              "Тетива сухо щёлкает — {actor} выпускает стрелу, которая со свистом проносится мимо уха, в последний миг цепляя плечо.",
+              "Присев на одно колено за укрытием, {actor} выдыхает и посылает тяжёлую стрелу прямо в грудь.",
+              "{actor} натягивает лук почти на ходу и стреляет навскидку: древко со стуком впивается в бедро, сбивая шаг.",
+              "Стрела, пущенная рукой {actor}, описывает высокую дугу и неожиданно падает сверху, пробивая край плаща и кожу.",
+              "{actor} молниеносно достаёт стрелу из колчана и бьёт на опережение, ловя тебя ровно в момент перебежки.",
+              "Оперение мелькает в воздухе — {actor} посылает выстрел с такой силой, что наконечник с хрустом вгрызается в защиту."
+            ]
+          },
+          {
+            id: "polearm",
+            name: "Копьё / Алебарда",
+            type: "weapon",
+            desc: "Древковое оружие с досягаемостью, не подпускающее противника вплотную.",
+            attacks: [
+              "{actor} держит дистанцию и внезапно выбрасывает копьё вперёд, пронзая воздух и оставляя глубокую царапину на боку.",
+              "Подцепив твою ногу тупым концом древка, {actor} тут же разворачивает алебарду и рубит сверху лезвием.",
+              "С широким шагом {actor} посылает наконечник змеиным выпадом точно в центр груди, заставляя отступить на два шага.",
+              "{actor} вращает древко, отбивая твою попытку сблизиться, и тут же наносит рубящий удар по плечу.",
+              "Уперев конец древка в землю, {actor} ловит твой порыв и встречает его острым, как игла, стальным наконечником.",
+              "{actor} бьёт с дальней дистанции из-за спин союзников, внезапно доставая тебя остриём сквозь тесноту боя."
+            ]
+          },
+          {
+            id: "fire_magic",
+            name: "Магия Огня",
+            type: "magic",
+            desc: "Огненный снаряд, Огненный шар и веера пламени, испепеляющие всё на пути.",
+            attacks: [
+              "Сорвав с пальцев алую искру, {actor} швыряет огненный сгусток — взрыв обдаёт лицо жаром и опаляет брови.",
+              "{actor} чертит в воздухе руну, и из-под твоих ног с рёвом вырывается столб пламени, заставляя судорожно откатиться.",
+              "Прошептав гортанное заклинание, {actor} выпускает веер густого огня, от которого начинает тлеть одежда и першит в горле.",
+              "Между ладоней {actor} вспыхивает ослепительный шар — мгновение спустя он с грохотом разрывается прямо перед тобой.",
+              "{actor} щёлкает пальцами, и огненная плеть со свистом рассекает воздух, оставляя на коже багровый ожог.",
+              "Воздух мгновенно пересыхает: {actor} обрушивает дождь раскалённых углей, вынуждая прикрывать глаза руками."
+            ]
+          },
+          {
+            id: "storm_ice_magic",
+            name: "Магия Молнии и Льда",
+            type: "magic",
+            desc: "Ослепляющие дуги электричества и бритвенно-острые осколки магического мороза.",
+            attacks: [
+              "Воздух пахнет озоном — {actor} протягивает ладонь, и ослепительная дуга молнии бьёт в грудь, сводя мышцы судорогой.",
+              "{actor} резко сжимает кулак, и прямо из сырого воздуха материализуется копьё чёрного льда, со звоном врезаясь в бок.",
+              "Волосы встают дыбом за долю секунды до того, как {actor} обрушивает с треском разряд, выбивая искры из металлического снаряжения.",
+              "Ледяное дыхание срывается с губ {actor} — морозный шквал мгновенно покрывает снаряжение инеем и режет кожу осколками.",
+              "{actor} ударяет посохом о пол, посылая по земле ветвящуюся змею электричества, которая бьёт снизу в ноги.",
+              "С хрустальным звоном {actor} запускает веер ледяных игл — часть отскакивает, но несколько глубоко впиваются в плечо."
+            ]
+          },
+          {
+            id: "necromancy",
+            name: "Некромантия и Тьма",
+            type: "magic",
+            desc: "Иссушающие лучи, теневые щупальца и проклятия, вытягивающие жизненные силы.",
+            attacks: [
+              "{actor} вскидывает руку, и мрачный луч зеленоватой энергии касается груди — тело мгновенно наливается ледяной слабостью.",
+              "Твоя собственная тень вдруг вздымается по воле {actor}, полосуя по ногам призрачными когтями.",
+              "С губ {actor} срывается шёпот, похожий на скрежет костей — в висках взрывается тупая боль, а из носа идёт кровь.",
+              "{actor} запускает костлявую призрачную длань, которая сжимает твоё горло на короткий, мучительный миг.",
+              "Сгусток чёрного тумана срывается с пальцев {actor} и впитывается в рану, оставляя чувство могильного холода.",
+              "{actor} проводит рукой по воздуху, словно перерезая невидимую нить, и тебя прошивает волна внезапного истощения."
+            ]
+          }
+        ]
+      },
+
+      scifi: {
+        title: "Сай-фай (Starfinder 2e)",
+        subtitle: "Высокотехнологичное оружие, техномагия и звёздные силы. Кликните по строке для генерации атаки.",
+        defaultActor: "[Оперативник/Враг]",
+        items: [
+          {
+            id: "laser_rifle",
+            name: "Лазерная винтовка («Азимут»)",
+            type: "weapon",
+            desc: "Стандартное энергетическое оружие Starfinder: бесшумный фокусированный луч высокой температуры.",
+            attacks: [
+              "Припав к укрытию, {actor} выпускает короткую серию алых лучей — один из них прожигает край наплечника, оставляя запах палёного полимера.",
+              "{actor} стреляет от бедра, ведя лазерной линией по коридору и заставляя тебя нырнуть в сторону под брызгами расплавленного металла.",
+              "Оптика винтовки на миг вспыхивает бликом: {actor} ловит тебя в прицел и точным импульсом прижигает предплечье.",
+              "{actor} перекатывается за ящик и, не целясь подолгу, посылает перегретый луч, который с шипением оставляет чёрный след на броне.",
+              "Вспышка когерентного света режет глаза — {actor} бьёт сквозь дым, едва не задевая визор шлема.",
+              "{actor} сбрасывает тепловой затвор с шипением пара и тут же прошивает пространство двойным лазерным выстрелом в корпус."
+            ]
+          },
+          {
+            id: "kinetic_rifle",
+            name: "Кинетическая штурмовая винтовка",
+            type: "weapon",
+            desc: "Надёжный огнестрел со стальными гильзами и высокой плотностью огня (колющий урон).",
+            attacks: [
+              "{actor} пинает стоящую рядом бочку, ловко кувыркается вместе с ней и навзничь разряжает очередь из своей винтовки.",
+              "С оглушительным треском {actor} даёт длинную очередь на подавление — гильзы звенят по палубе, а шальная пуля чиркает по бедру.",
+              "{actor} выбивает дверь плечом и на входе всаживает короткую, выверенную отсечку из трёх патронов прямо в грудную пластину.",
+              "Оттолкнувшись от стены, {actor} в скольжении уходит с линии огня и снизу вверх прошивает тебя пулями.",
+              "{actor} меняет угол обстрела, перепрыгивая через консоль, и точным двойным выстрелом выбивает искры из твоей брони.",
+              "Прижав приклад к плечу, {actor} методично простреливает твоё укрытие насквозь, доставая осколками и свинцом."
+            ]
+          },
+          {
+            id: "plasma_cannon",
+            name: "Плазменная пушка / пистолет",
+            type: "weapon",
+            desc: "Тяжёлые сгустки ионизированной плазмы, плавящие щиты и оставляющие ожоги (огонь/электричество).",
+            attacks: [
+              "С нарастающим гулом конденсаторов {actor} выпускает нестабильный бирюзовый шар — плазма с рёвом лопается рядом, обжигая сквозь скафандр.",
+              "{actor} переводит ствол в режим перегрузки и стреляет широкой дугой раскалённого газа, плавя обшивку прямо у твоих ног.",
+              "Яркая вспышка засвечивает сенсоры: {actor} всаживает сгусток плазмы в бок, оставляя дымящуюся борозду на броне.",
+              "{actor} с трудом удерживает отдачу, но всё же посылает тяжёлый заряд, взрывная волна от которого швыряет тебя к переборке.",
+              "Из раструба оружия {actor} вырывается шипящий поток ионов, заставляя электронику костюма коротко заискрить.",
+              "{actor} целится не в тебя, а в трубу над головой — плазменный заряд взрывает её, осыпая тебя градом горячих брызг и пара."
+            ]
+          },
+          {
+            id: "doshko",
+            name: "Дошико (Плазменный топор)",
+            type: "weapon",
+            desc: "Культовое тяжёлое оружие ближнего боя из Starfinder с тремя раскалёнными лезвиями.",
+            attacks: [
+              "Активируя энергетическую кромку с низким гулом, {actor} идёт на таран и обрушивает дошико сверху, срезая кусок защиты.",
+              "{actor} проворачивает тяжёлое древко и с размаху бьёт тройным лезвием по дуге — воздух трещит от жара прямо перед лицом.",
+              "Включив короткий импульс ускорителя, {actor} сокращает дистанцию за долю секунды и врубается дошико в твой блок.",
+              "{actor} бьёт нижней гранью рукояти в живот, а затем впечатывает раскалённое лезвие в плечо, оставляя сноп голубых искр.",
+              "С хищным разворотом {actor} ведёт дошико вдоль пола, высекая полосу огня, и резко дёргает клинок вверх, задевая корпус.",
+              "{actor} заносит тяжёлое оружие двумя руками и со всей дури бьёт наотмашь, едва не пробивая щитовой генератор."
+            ]
+          },
+          {
+            id: "starknife",
+            name: "Старнайф / Моноклинок",
+            type: "weapon",
+            desc: "Четырёхлучевая звезда-клинок или нож с мономолекулярной заточкой, режущий кевлар как бумагу.",
+            attacks: [
+              "Одним резким движением кисти {actor} запускает старнайф — вращающаяся звезда со свистом чиркает по шее и уходит в переборку.",
+              "{actor} проскальзывает в мёртвую зону обзора и бесшумно полосует моноклинком, мгновенно рассекая внешний слой брони.",
+              "Отскочив от ящика, {actor} в полёте метает клинок по хитрой траектории — лезвие рикошетит от стойки и всё равно достаёт плечо.",
+              "{actor} перехватывает вибрирующий нож и наносит серию молниеносных режущих ударов, оставляя ровный, глубокий порез на руке.",
+              "Сделав ложный выпад корпусом, {actor} втыкает моноклинок точно в стык бронепластин и тут же отпрыгивает назад.",
+              "Старнайф мелькает в неоновом свете — {actor} использует его вплотную как кастет-клинок, рассекая защиту наотмашь."
+            ]
+          },
+          {
+            id: "sonic_gun",
+            name: "Звуковой излучатель",
+            type: "weapon",
+            desc: "Акустическое оружие, бьющее направленными ударными волнами сквозь укрытия.",
+            attacks: [
+              "Раздаётся низкий, выворачивающий нутро бас — {actor} стреляет звуковым импульсом, и в твоём шлеме звенят стёкла.",
+              "{actor} выкручивает частоту на максимум и даёт направленный залп, от которого перехватывает дыхание и подкашиваются колени.",
+              "Видимое марево сжатого воздуха срывается со ствола {actor} — ударная волна впечатывает тебя спиной в стену.",
+              "{actor} бьёт акустической очередью по металлическому полу, посылая режущую уши вибрацию прямо в твою сторону.",
+              "Без единой вспышки {actor} нажимает спуск, и невидимый молот звука сбивает тебя с шага, вызывая резкий звон в ушах.",
+              "{actor} даёт короткий ультразвуковой импульс в упор — внутренние датчики сходят с ума, а грудную клетку сдавливает удар."
+            ]
+          },
+          {
+            id: "technomancy",
+            name: "Техномагия",
+            type: "magic",
+            desc: "Слияние кода и магии: перегрузка систем, боевой взлом и сбой имплантов.",
+            attacks: [
+              "Пальцы {actor} мелькают по голографической клавиатуре — и твой собственный костюм вдруг бьёт тебя разрядом изнутри.",
+              "{actor} швыряет сгусток мерцающего цифрового кода: на визоре вспыхивают красные ошибки, а следом прилетает энергетический импульс.",
+              "Прошивая пространство магическим сигналом, {actor} заставляет ближайший силовой кабель выстрелить в тебя дугой тока.",
+              "{actor} накладывает на твою броню протокол перегрева — пластины мгновенно раскаляются, обжигая кожу.",
+              "Глаза {actor} вспыхивают бегущими строками: вокруг тебя с треском схлопывается электромагнитный импульс.",
+              "С коротким жестом {actor} материализует из жёсткого света рой острых дронов-осколков, которые с визгом врезаются в корпус."
+            ]
+          },
+          {
+            id: "psionics",
+            name: "Псионика и Мистицизм",
+            type: "magic",
+            desc: "Ментальные удары, телекинез и искажение реальности из глубин космоса.",
+            attacks: [
+              "{actor} спокойно смотрит тебе прямо в глаза — и в голове словно лопается стекло, выбивая почву из-под ног.",
+              "Небрежным взмахом ладони {actor} срывает с места тяжёлый металлический контейнер и швыряет его телекинезом прямо в тебя.",
+              "Пространство вокруг {actor} на миг плывёт, как мираж: невидимый толчок швыряет тебя в сторону, выбивая воздух из лёгких.",
+              "{actor} прикладывает два пальца к виску, и сквозь твоё сознание проходит ледяная игла чужого, нечеловеческого шёпота.",
+              "С тихим щелчком {actor} сжимает гравитацию в одной точке — невидимые тиски болезненно сдавливают рёбра.",
+              "Мир на секунду теряет цвета: {actor} выпускает волну искажённого времени, от которой мышцы сводит резкой болью."
+            ]
+          },
+          {
+            id: "solarian",
+            name: "Сила Солариана",
+            type: "magic",
+            desc: "Звёздная мощь Starfinder: вспышки фотонного пламени и гравитационные аномалии.",
+            attacks: [
+              "В ладони {actor} зажигается клинок из чистого звёздного света — стремительный росчерк оставляет ослепляющий след на броне.",
+              "{actor} сжимает вокруг кулака миниатюрную чёрную дыру и бьёт вплотную: гравитационный рывок буквально выдёргивает тебя из стойки.",
+              "Вокруг фигуры {actor} вспыхивает ослепительная солнечная корона — волна раскалённых фотонов обжигает всё в радиусе шага.",
+              "Искривляя локальную гравитацию, {actor} пробегает два шага прямо по стене и обрушивается сверху с сокрушительным звёздным ударом.",
+              "{actor} швыряет сгусток тёмной материи, который тянет тебя на себя и в последний миг разрывается глухим гравитационным хлопком.",
+              "Звёздное копьё материализуется в руках {actor} за долю секунды — ослепляющий выпад пробивает дымовую завесу и ранит плечо."
+            ]
+          }
+        ]
+      }
+    };
+
+    const STORAGE_KEY = "rpg_attack_gen_state_v1";
+
+    let currentSetting = null;
+    let currentFilter = "all";
+    let currentWeaponId = null;
+    let lastOutputPlain = "";
+
+    // Состояние колод (хранит оставшиеся индексы и последний выпавший индекс для каждого оружия)
+    let state = loadState();
+    const sessionHistory = { fantasy: [], scifi: [] };
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) return JSON.parse(raw);
+      } catch (e) {}
+      return { decks: {}, lastIndex: {} };
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {}
+    }
+
+    function shuffle(arr) {
+      const a = arr.slice();
+      for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+      }
+      return a;
+    }
+
+    function getDeckKey(setting, weaponId) {
+      return `${setting}::${weaponId}`;
+    }
+
+    function ensureDeck(setting, weapon) {
+      const key = getDeckKey(setting, weapon.id);
+      if (!Array.isArray(state.decks[key])) {
+        state.decks[key] = shuffle(weapon.attacks.map((_, i) => i));
+        saveState();
+      }
+      return state.decks[key];
+    }
+
+    function drawAttack(setting, weapon) {
+      const key = getDeckKey(setting, weapon.id);
+      let deck = ensureDeck(setting, weapon);
+      let reshuffled = false;
+
+      if (deck.length === 0) {
+        deck = shuffle(weapon.attacks.map((_, i) => i));
+        // Исключаем немедленный повтор на стыке старой и новой колоды
+        const prev = state.lastIndex[key];
+        if (deck.length > 1 && deck[deck.length - 1] === prev) {
+          const swapWith = 0;
+          [deck[deck.length - 1], deck[swapWith]] = [deck[swapWith], deck[deck.length - 1]];
+        }
+        state.decks[key] = deck;
+        reshuffled = true;
+      }
+
+      const idx = deck.pop();
+      state.lastIndex[key] = idx;
+      saveState();
+
+      return {
+        text: weapon.attacks[idx],
+        remaining: deck.length,
+        total: weapon.attacks.length,
+        reshuffled
+      };
+    }
+
+    function escapeHtml(str) {
+      return str
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
+    }
+
+    function selectSetting(setting) {
+      if (!DATA[setting]) return;
+      currentSetting = setting;
+      currentFilter = "all";
+      currentWeaponId = null;
+      lastOutputPlain = "";
+
+      document.body.setAttribute("data-setting", setting);
+      document.getElementById("landing").classList.add("hidden");
+      document.getElementById("app").classList.add("active");
+
+      const cfg = DATA[setting];
+      document.getElementById("settingTitle").textContent = cfg.title;
+      document.getElementById("settingSubtitle").textContent = cfg.subtitle;
+      document.getElementById("attackerInput").placeholder = `Имя атакующего (по умолч.: ${cfg.defaultActor})`;
+
+      // Сброс вывода при смене сеттинга — гарантирует отсутствие визуального смешения
+      document.getElementById("outputWeapon").textContent = "Ожидание выбора";
+      document.getElementById("outputProgress").textContent = "—";
+      document.getElementById("outputText").textContent =
+        "Кликните по любому оружию или школе магии в таблице ниже, чтобы получить уникальное описание атаки.";
+      document.getElementById("statusNotice").textContent = "";
+      document.getElementById("rerollBtn").disabled = true;
+      document.getElementById("copyBtn").disabled = true;
+
+      document.querySelectorAll(".filter-tabs button").forEach((b) => {
+        b.classList.toggle("active", b.dataset.filter === "all");
+      });
+
+      renderTable();
+      renderHistory();
+    }
+
+    function backToLanding() {
+      currentSetting = null;
+      currentWeaponId = null;
+      document.body.removeAttribute("data-setting");
+      document.getElementById("app").classList.remove("active");
+      document.getElementById("landing").classList.remove("hidden");
+    }
+
+    function setFilter(filter, btn) {
+      currentFilter = filter;
+      document.querySelectorAll(".filter-tabs button").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      renderTable();
+    }
+
+    function renderTable() {
+      if (!currentSetting) return;
+      const tbody = document.getElementById("weaponsTableBody");
+      const items = DATA[currentSetting].items.filter(
+        (item) => currentFilter === "all" || item.type === currentFilter
+      );
+
+      tbody.innerHTML = items
+        .map((item) => {
+          const deck = ensureDeck(currentSetting, item);
+          const isSelected = item.id === currentWeaponId ? "selected" : "";
+          const badgeLabel = item.type === "weapon" ? "Оружие" : "Магия";
+          return `
+            <tr class="${isSelected}" onclick="triggerWeapon('${item.id}')">
+              <td class="item-name">${escapeHtml(item.name)}</td>
+              <td><span class="badge ${item.type}">${badgeLabel}</span></td>
+              <td>${escapeHtml(item.desc)}</td>
+              <td class="counter">${deck.length} / ${item.attacks.length}</td>
+            </tr>
+          `;
+        })
+        .join("");
+    }
+
+    function triggerWeapon(weaponId) {
+      if (!currentSetting) return;
+      const cfg = DATA[currentSetting];
+      const weapon = cfg.items.find((w) => w.id === weaponId);
+      if (!weapon) return;
+
+      currentWeaponId = weaponId;
+      const result = drawAttack(currentSetting, weapon);
+
+      const rawActor = document.getElementById("attackerInput").value.trim() || cfg.defaultActor;
+      const safeActor = escapeHtml(rawActor);
+
+      const formattedHtml = escapeHtml(result.text).replace(
+        /\{actor\}/g,
+        `<span class="actor">${safeActor}</span>`
+      );
+      lastOutputPlain = result.text.replace(/\{actor\}/g, rawActor);
+
+      document.getElementById("outputWeapon").textContent = weapon.name;
+      document.getElementById("outputProgress").textContent =
+        `Уникальных в колоде осталось: ${result.remaining} из ${result.total}`;
+      document.getElementById("outputText").innerHTML = formattedHtml;
+      document.getElementById("rerollBtn").disabled = false;
+      document.getElementById("copyBtn").disabled = false;
+      document.getElementById("statusNotice").textContent = result.reshuffled
+        ? "Все варианты использованы — колода перемешана заново."
+        : "";
+
+      sessionHistory[currentSetting].unshift({
+        weapon: weapon.name,
+        text: lastOutputPlain
+      });
+      if (sessionHistory[currentSetting].length > 8) {
+        sessionHistory[currentSetting].pop();
+      }
+
+      renderTable();
+      renderHistory();
+    }
+
+    function rerollCurrent() {
+      if (currentWeaponId) triggerWeapon(currentWeaponId);
+    }
+
+    function copyCurrent() {
+      if (!lastOutputPlain) return;
+      navigator.clipboard.writeText(lastOutputPlain).then(() => {
+        const notice = document.getElementById("statusNotice");
+        notice.textContent = "Скопировано в буфер обмена!";
+        setTimeout(() => {
+          if (notice.textContent === "Скопировано в буфер обмена!") {
+            notice.textContent = "";
+          }
+        }, 1800);
+      });
+    }
+
+    function resetDecksForSetting() {
+      if (!currentSetting) return;
+      const items = DATA[currentSetting].items;
+      items.forEach((item) => {
+        const key = getDeckKey(currentSetting, item.id);
+        delete state.decks[key];
+        delete state.lastIndex[key];
+      });
+      saveState();
+      renderTable();
+      document.getElementById("statusNotice").textContent = "Колоды этого сеттинга сброшены и перемешаны.";
+    }
+
+    function renderHistory() {
+      const list = document.getElementById("historyList");
+      const entries = sessionHistory[currentSetting] || [];
+      if (entries.length === 0) {
+        list.innerHTML = "<li>Пока ничего не сгенерировано.</li>";
+        return;
+      }
+      list.innerHTML = entries
+        .map((e) => `<li><strong>${escapeHtml(e.weapon)}:</strong> ${escapeHtml(e.text)}</li>`)
+        .join("");
+    }
+  </script>
+</body>
+</html>
